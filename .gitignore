@@ -1,0 +1,6 @@
+.venv/
+*.task
+models/hand_landmarker.task
+__pycache__/
+*.pyc
+.env
