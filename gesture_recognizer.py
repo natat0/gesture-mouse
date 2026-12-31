@@ -25,6 +25,7 @@ CLICK = "click"
 DOUBLE_CLICK = "double_click"
 RIGHT_CLICK = "right_click"
 ZOOM = "zoom"
+NAV_SWITCH = "nav_switch"
 DRAG = "drag"
 DRAG_RELEASE = "drag_release"
 SCROLL = "scroll"
@@ -75,6 +76,7 @@ def classify_pose(m: HandMeasure) -> str:
     return {
         (True, False, False, False): MOVE,
         (True, True, False, False): SCROLL,
+        (True, True, True, False): NAV_SWITCH,
         (True, True, True, True): OPEN_PALM,
         (False, False, False, False): FIST,
     }.get(fingers, NONE)
@@ -103,6 +105,8 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y: Optional[float] = None
         self._scroll_remainder = 0.0
+        self._nav_x: Optional[float] = None
+        self._nav_start_x: Optional[float] = None
         self._closing: Optional[str] = None  # finger closing, not yet confirmed
         self._close_count = 0
         self._close_time = 0.0
@@ -120,6 +124,7 @@ class GestureEngine:
         self._drag_offset = (0.0, 0.0)
         self._closing = None
         self._close_count = 0
+        self._nav_start_x = None
 
     def update(self, landmarks, aspect: float, now: float) -> GestureResult:
         if landmarks is None:
@@ -310,9 +315,17 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y = None
         self._scroll_remainder = 0.0
+        self._nav_x = None
+        self._nav_start_x = None
 
     def _update_pose(self, m, anchor, y, now) -> GestureResult:
         pose = classify_pose(m)
+        x = anchor[0]
+
+        # Track nav_switch start position
+        if pose == NAV_SWITCH and self._pose != NAV_SWITCH:
+            self._nav_start_x = x
+
         if pose != self._pose_candidate:
             self._pose_candidate, self._pose_count = pose, 0
         self._pose_count += 1
@@ -321,14 +334,26 @@ class GestureEngine:
             if pose != NONE:
                 self._last_pose = pose
         if pose != self._pose:
+            # Pose changed - if we were in NAV_SWITCH, fire nav_switch based on total movement
+            if self._pose == NAV_SWITCH and self._nav_start_x is not None:
+                dx = x - self._nav_start_x
+                if abs(dx) >= cfg.NAV_FLICK_THRESHOLD / 1000:  # threshold in screen fractions
+                    direction = 1 if dx > 0 else -1
+                    self._nav_start_x = None
+                    return GestureResult(self._pose, [("nav_switch", direction)])
+            self._nav_start_x = None
             return GestureResult(self._pose)
 
         if pose != SCROLL:
             self._scroll_y, self._scroll_remainder = None, 0.0
+        if pose != NAV_SWITCH:
+            self._nav_x = None
         if pose == MOVE:
             return GestureResult(MOVE, [self._move_towards(*anchor, now)])
         if pose == SCROLL:
             return GestureResult(SCROLL, self._scroll(y))
+        if pose == NAV_SWITCH:
+            return GestureResult(NAV_SWITCH)
         return GestureResult(pose)
 
     def _scroll(self, y: float) -> List[tuple]:

@@ -28,7 +28,7 @@ from mouse_controller import (
 
 WINDOW = "Gesture Mouse"
 VK_ESCAPE = 0x1B
-BUTTON_EVENTS = ("click", "double_click", "right_click", "press", "zoom")
+BUTTON_EVENTS = ("click", "double_click", "right_click", "press", "zoom", "nav_switch")
 
 # Private handle, so these signatures do not affect pynput's use of user32.
 _user32 = ctypes.WinDLL("user32")

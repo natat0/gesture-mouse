@@ -19,6 +19,7 @@
 | Zoom | Thumb + pinky pinch: quick = zoom in, hold 0.5 s = zoom out |
 | Drag | Thumb + index pinch, held **and** moved; open the fingers to drop |
 | Scroll | Index + middle extended, move hand up or down |
+| Window switch | Three fingers extended, flick left/right |
 | Nothing (reposition) | Open palm or fist |
 
 ## Adding a gesture
