@@ -20,6 +20,7 @@ NONE = "none"
 MOVE = "move"
 INDEX_PINCH = "index_pinch"
 MIDDLE_PINCH = "middle_pinch"
+RING_PINCH = "ring_pinch"
 CLICK = "click"
 DOUBLE_CLICK = "double_click"
 RIGHT_CLICK = "right_click"
@@ -256,6 +257,8 @@ class GestureEngine:
 
         if self._pinch == "middle":
             return GestureResult(MIDDLE_PINCH)
+        if self._pinch == "ring":
+            return GestureResult(RING_PINCH)
 
         if self._dragging:
             du, dv = self._drag_offset
