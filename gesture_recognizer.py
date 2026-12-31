@@ -24,6 +24,7 @@ RING_PINCH = "ring_pinch"
 CLICK = "click"
 DOUBLE_CLICK = "double_click"
 RIGHT_CLICK = "right_click"
+ZOOM = "zoom"
 DRAG = "drag"
 DRAG_RELEASE = "drag_release"
 SCROLL = "scroll"
@@ -63,8 +64,8 @@ def measure(xs: List[float], ys: List[float], aspect: float) -> HandMeasure:
             f: dist(WRIST, TIP[f]) > cfg.FINGER_EXTENDED_RATIO * dist(WRIST, MID_JOINT[f])
             for f in TIP
         },
-        pinch={f: dist(THUMB_TIP, TIP[f]) / palm for f in ("index", "middle", "ring")},
-        reach={f: dist(TIP[f], KNUCKLE[f]) / palm for f in ("index", "middle", "ring")},
+        pinch={f: dist(THUMB_TIP, TIP[f]) / palm for f in ("index", "middle", "ring", "pinky")},
+        reach={f: dist(TIP[f], KNUCKLE[f]) / palm for f in ("index", "middle", "ring", "pinky")},
     )
 
 
@@ -102,6 +103,8 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y: Optional[float] = None
         self._scroll_remainder = 0.0
+        self._zoom_pinch = 0.0  # last pinch distance for zoom
+        self._zoom_remainder = 0.0
         self._closing: Optional[str] = None  # finger closing, not yet confirmed
         self._close_count = 0
         self._close_time = 0.0
@@ -119,6 +122,8 @@ class GestureEngine:
         self._drag_offset = (0.0, 0.0)
         self._closing = None
         self._close_count = 0
+        self._zoom_pinch = 0.0
+        self._zoom_remainder = 0.0
 
     def update(self, landmarks, aspect: float, now: float) -> GestureResult:
         if landmarks is None:
@@ -162,8 +167,8 @@ class GestureEngine:
     def _closed_finger(self, m: HandMeasure) -> Optional[str]:
         """The finger touching the thumb, or None."""
         # While pointing, the thumb often rests on the middle finger, so a middle
-        # pinch only counts when it starts from an open palm. Same for ring finger.
-        fingers = ("index", "middle", "ring") if self._last_pose == OPEN_PALM else ("index",)
+        # pinch only counts when it starts from an open palm. Same for ring and pinky.
+        fingers = ("index", "middle", "ring", "pinky") if self._last_pose == OPEN_PALM else ("index",)
         hand_open = m.extended["ring"] or m.extended["pinky"]
         closed = [
             f
@@ -174,7 +179,7 @@ class GestureEngine:
         if len(closed) >= 2:
             # The index finger tends to follow the middle one in, but not the reverse.
             # Ring finger is less likely to be accidental, but prefer middle over index,
-            # and ring over middle if clearly closer.
+            # ring over middle, and pinky over ring if clearly closer.
             if "middle" in closed and "index" in closed:
                 middle_wins = m.pinch["middle"] <= m.pinch["index"] + cfg.PINCH_MIDDLE_BIAS
                 if middle_wins:
@@ -186,6 +191,18 @@ class GestureEngine:
             elif "ring" in closed and "index" in closed and "middle" not in closed:
                 ring_wins = m.pinch["ring"] <= m.pinch["index"] + cfg.PINCH_MIDDLE_BIAS
                 if ring_wins:
+                    closed.remove("index")
+            if "pinky" in closed and "ring" in closed:
+                pinky_wins = m.pinch["pinky"] <= m.pinch["ring"] + cfg.PINCH_MIDDLE_BIAS
+                if pinky_wins:
+                    closed.remove("ring")
+            elif "pinky" in closed and "middle" in closed and "ring" not in closed:
+                pinky_wins = m.pinch["pinky"] <= m.pinch["middle"] + cfg.PINCH_MIDDLE_BIAS
+                if pinky_wins:
+                    closed.remove("middle")
+            elif "pinky" in closed and "index" in closed and "ring" not in closed and "middle" not in closed:
+                pinky_wins = m.pinch["pinky"] <= m.pinch["index"] + cfg.PINCH_MIDDLE_BIAS
+                if pinky_wins:
                     closed.remove("index")
         return closed[0] if closed else None
 
@@ -240,6 +257,15 @@ class GestureEngine:
                 self._reset_pinch()
             return None
 
+        if self._pinch == "pinky":
+            # Zoom: track pinch distance continuously, emit zoom events on change
+            zoom_change = self._update_zoom(m, now)
+            if zoom_change != 0:
+                return GestureResult(ZOOM, [("zoom", zoom_change)])
+            if opened:
+                self._reset_pinch()
+            return GestureResult(ZOOM)
+
         if opened:
             finger, dragging = self._pinch, self._dragging
             self._reset_pinch()
@@ -253,12 +279,17 @@ class GestureEngine:
                 return GestureResult(DOUBLE_CLICK, [("double_click",)])
             if finger == "ring":
                 return GestureResult(RIGHT_CLICK, [("right_click",)])
+            if finger == "pinky":
+                # Pinky pinch doesn't fire a discrete click; zoom is handled continuously
+                return GestureResult(ZOOM)
             return GestureResult(NONE)
 
         if self._pinch == "middle":
             return GestureResult(MIDDLE_PINCH)
         if self._pinch == "ring":
             return GestureResult(RING_PINCH)
+        if self._pinch == "pinky":
+            return GestureResult(ZOOM)
 
         if self._dragging:
             du, dv = self._drag_offset
@@ -308,6 +339,19 @@ class GestureEngine:
         steps = int(self._scroll_remainder)
         self._scroll_remainder -= steps
         return [("scroll", steps)] if steps else []
+
+    def _update_zoom(self, m: HandMeasure, now: float) -> int:
+        """Track pinky pinch distance for zoom. Pinch closer = zoom out (negative), apart = zoom in (positive)."""
+        pinch = m.pinch["pinky"]
+        if self._zoom_pinch == 0.0:
+            self._zoom_pinch = pinch
+            return 0
+        # Pinch decreased = fingers closer = zoom out (negative), increased = zoom in (positive)
+        self._zoom_remainder += (self._zoom_pinch - pinch) * cfg.ZOOM_SENSITIVITY
+        self._zoom_pinch = pinch
+        steps = int(self._zoom_remainder)
+        self._zoom_remainder -= steps
+        return steps
 
     def _move_towards(self, u: float, v: float, now: float) -> tuple:
         """Smooth the cursor with a One Euro filter (cutoff rises with speed)."""

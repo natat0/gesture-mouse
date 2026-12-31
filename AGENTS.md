@@ -16,6 +16,7 @@
 | Click | Thumb + index pinch with the hand still (fires on release) |
 | Double-click | Quick thumb + middle pinch, starting from an open palm (fires on release) |
 | Right-click | Quick thumb + ring pinch, starting from an open palm (fires on release) |
+| Zoom | Thumb + pinky pinch, move fingers apart to zoom in, closer to zoom out |
 | Drag | Thumb + index pinch, held **and** moved; open the fingers to drop |
 | Scroll | Index + middle extended, move hand up or down |
 | Nothing (reposition) | Open palm or fist |

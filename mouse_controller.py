@@ -70,6 +70,12 @@ class MouseCtrl:
     def scroll(self, steps: int) -> None:
         self._mouse.scroll(0, steps)
 
+    def zoom(self, steps: int) -> None:
+        from pynput.keyboard import Key, Controller as KeyboardController
+        kb = KeyboardController()
+        with kb.pressed(Key.ctrl):
+            self._mouse.scroll(0, steps)
+
 
 class DryRunMouse:
     """Same interface as MouseCtrl, but never touches the OS mouse."""
@@ -107,3 +113,6 @@ class DryRunMouse:
 
     def scroll(self, steps: int) -> None:
         self._log(f"scroll {steps:+d}")
+
+    def zoom(self, steps: int) -> None:
+        self._log(f"zoom {steps:+d}")
