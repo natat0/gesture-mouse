@@ -37,6 +37,7 @@ class MouseCtrl:
 
         self._mouse = Controller()
         self._left = Button.left
+        self._right = Button.right
         self._held = False
         self._width, self._height = screen_size()
 
@@ -54,7 +55,7 @@ class MouseCtrl:
         self._mouse.click(self._left, 2)
 
     def right_click(self) -> None:
-        self._mouse.click(Button.right, 1)
+        self._mouse.click(self._right, 1)
 
     def press(self) -> None:
         if not self._held:
