@@ -31,13 +31,13 @@ MIN_TRACKING_CONFIDENCE = 0.5
 
 # --- Cursor movement ---
 # Fraction of the frame cut off each side. The box left over maps to the full screen.
-ACTIVE_BOX_MARGIN_X = 0.25
-ACTIVE_BOX_MARGIN_Y = 0.25
-# 5 = index knuckle. It barely moves during a pinch, so clicks land where you aimed.
-CURSOR_LANDMARK = 5
+ACTIVE_BOX_MARGIN_X = 0.10
+ACTIVE_BOX_MARGIN_Y = 0.10
+# 8 = index fingertip. Moves more than knuckle per arm cm, more screen range.
+CURSOR_LANDMARK = 8
 # Cursor smoothing adapts to speed: strong when the hand is nearly still, light when fast.
 CURSOR_MIN_CUTOFF_HZ = 0.8  # lower = steadier when still, but slower to settle
-CURSOR_SPEED_GAIN = 6.0  # higher = less lag in fast moves, but more jitter
+CURSOR_SPEED_GAIN = 3.0  # higher = less lag in fast moves, but more jitter
 CURSOR_SPEED_CUTOFF_HZ = 1.0  # smoothing of the speed estimate itself
 CURSOR_FILTER_RESET_SECONDS = 0.2  # start fresh after a pause this long
 
