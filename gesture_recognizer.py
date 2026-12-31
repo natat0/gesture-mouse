@@ -103,6 +103,9 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y: Optional[float] = None
         self._scroll_remainder = 0.0
+        self._recenter_offset: Tuple[float, float] = (0.0, 0.0)  # cursor - hand offset for recenter
+        self._recenter_pending: bool = False  # set when FIST confirmed, fires on next MOVE
+        self._last_fist_time: float = 0.0  # for double-fist clear gesture
         self._closing: Optional[str] = None  # finger closing, not yet confirmed
         self._close_count = 0
         self._close_time = 0.0
@@ -326,11 +329,27 @@ class GestureEngine:
             self._pose_candidate, self._pose_count = pose, 0
         self._pose_count += 1
         if self._pose_count >= cfg.POSE_DEBOUNCE_FRAMES:
+            # FIST confirmed - arm recenter OR clear recenter if double fist
+            if pose == FIST:
+                # Check for double fist (fist -> open palm -> fist within 0.5s)
+                if now - self._last_fist_time <= 0.5:
+                    # Double fist detected - clear recenter offset
+                    self._recenter_offset = (0.0, 0.0)
+                self._last_fist_time = now
+                self._recenter_pending = True
+            # MOVE confirmed - fire recenter if armed
+            elif self._recenter_pending and pose == MOVE:
+                self._recenter_offset = (
+                    self.cursor[0] - anchor[0],
+                    self.cursor[1] - anchor[1]
+                )
+                self._recenter_pending = False
+            # Any other pose confirmed - disarm recenter
+            elif pose != NONE and pose != FIST:
+                self._recenter_pending = False
             self._pose = pose
             if pose != NONE:
                 self._last_pose = pose
-
-        # State machine for swipe-and-return navigation - removed nav_switch
 
         if pose != self._pose:
             return GestureResult(self._pose)
@@ -353,7 +372,13 @@ class GestureEngine:
         return [("scroll", steps)] if steps else []
 
     def _move_towards(self, u: float, v: float, now: float) -> tuple:
-        """Smooth the cursor with a One Euro filter (cutoff rises with speed)."""
+        """Smooth the cursor with a One Euro filter (cutoff rises with speed).
+        Applies recenter offset if active (cursor = hand_position + offset).
+        """
+        # Apply recenter offset: target = hand_position + offset
+        target_u = u + self._recenter_offset[0]
+        target_v = v + self._recenter_offset[1]
+
         dt = now - self._move_time
         if not 0 < dt < cfg.CURSOR_FILTER_RESET_SECONDS:
             dt, self._speed = 1 / 30, (0.0, 0.0)
@@ -363,7 +388,7 @@ class GestureEngine:
             return 1 / (1 + 1 / (2 * pi * cutoff_hz * dt))
 
         position, speed = [], []
-        for old, target, old_speed in zip(self.cursor, (u, v), self._speed):
+        for old, target, old_speed in zip(self.cursor, (target_u, target_v), self._speed):
             s = old_speed + weight(cfg.CURSOR_SPEED_CUTOFF_HZ) * ((target - old) / dt - old_speed)
             cutoff = cfg.CURSOR_MIN_CUTOFF_HZ + cfg.CURSOR_SPEED_GAIN * abs(s)
             position.append(_clamp(old + weight(cutoff) * (target - old)))
