@@ -30,6 +30,30 @@ You may also see `none` (no known gesture, or changing between gestures) and
 - If the camera loses your hand for more than 0.5 s during a drag, the window is dropped.
 - Gestures cannot click or drag the preview window itself. Move it with your physical mouse.
 
+## Quick Start
+
+```powershell
+# 1. Clone and enter the repo
+git clone https://github.com/natat0/gesture-mouse.git
+cd gesture-mouse
+
+# 2. Create venv and install dependencies
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+# 3. Download the MediaPipe hand model (auto-runs on first launch, or do it manually)
+python download_model.py
+
+# 4. Test with dry-run (no mouse control)
+.venv\Scripts\python.exe main.py --dry-run
+
+# 4. Run live
+.venv\Scripts\python.exe main.py
+```
+
+The model (`hand_landmarker.task` ~7.8 MB) is downloaded automatically on first run from MediaPipe's official bucket. You can also run `python download_model.py` manually to fetch/verify it upfront.
+
 ## Running it
 
 From the project folder, in PowerShell or Command Prompt:

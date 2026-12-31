@@ -5,6 +5,7 @@ between frames, and needs a strictly increasing timestamp.
 """
 
 import os
+import sys
 import time
 from typing import List, Optional, Tuple
 
@@ -21,13 +22,51 @@ import config as cfg
 
 Landmarks = Tuple[List[float], List[float], List[float]]
 
-_MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), cfg.MODEL_PATH)
+_MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+_MODEL_PATH = os.path.join(_MODEL_DIR, "hand_landmarker.task")
+_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task"
+_EXPECTED_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+
+
+def _sha256_file(path: str) -> str:
+    import hashlib
+    h = __import__("hashlib").sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _ensure_model() -> None:
+    """Download the model if missing or corrupted."""
+    if os.path.isfile(_MODEL_PATH):
+        import hashlib
+        h = hashlib.sha256()
+        with open(_MODEL_PATH, "rb") as f:
+            for chunk in iter(lambda: f.read(8192), b""):
+                h.update(chunk)
+        if h.hexdigest() == "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1":
+            return
+    print("Downloading hand_landmarker.task from MediaPipe...", flush=True)
+    os.makedirs(os.path.dirname(_MODEL_PATH), exist_ok=True)
+    import urllib.request
+    urllib.request.urlretrieve(
+        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task",
+        _MODEL_PATH
+    )
+    # Verify
+    import hashlib
+    h = hashlib.sha256()
+    with open(_MODEL_PATH, "rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    if h.hexdigest() != "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1":
+        raise RuntimeError("Model checksum verification failed")
 
 
 class HandTracker:
     def __init__(self) -> None:
-        if not os.path.isfile(_MODEL_PATH):
-            raise FileNotFoundError(f"Hand landmarker model not found at {_MODEL_PATH}")
+        _ensure_model()
         self._last_timestamp_ms = -1
         # create_from_options is the supported constructor; HandLandmarker(options) fails.
         self._landmarker = HandLandmarker.create_from_options(
