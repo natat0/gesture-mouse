@@ -103,8 +103,6 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y: Optional[float] = None
         self._scroll_remainder = 0.0
-        self._zoom_pinch = 0.0  # last pinch distance for zoom
-        self._zoom_remainder = 0.0
         self._closing: Optional[str] = None  # finger closing, not yet confirmed
         self._close_count = 0
         self._close_time = 0.0
@@ -122,8 +120,6 @@ class GestureEngine:
         self._drag_offset = (0.0, 0.0)
         self._closing = None
         self._close_count = 0
-        self._zoom_pinch = 0.0
-        self._zoom_remainder = 0.0
 
     def update(self, landmarks, aspect: float, now: float) -> GestureResult:
         if landmarks is None:
@@ -258,12 +254,16 @@ class GestureEngine:
             return None
 
         if self._pinch == "pinky":
-            # Zoom: track pinch distance continuously, emit zoom events on change
-            zoom_change = self._update_zoom(m, now)
-            if zoom_change != 0:
-                return GestureResult(ZOOM, [("zoom", zoom_change)])
+            # Zoom: discrete steps. Quick pinch = zoom in, held pinch = zoom out.
             if opened:
+                finger = self._pinch
                 self._reset_pinch()
+                self._cooldown_until = now + cfg.CLICK_COOLDOWN_SECONDS
+                self._must_open = True
+                if held >= cfg.ZOOM_HOLD_SECONDS:
+                    return GestureResult(ZOOM, [("zoom", -1)])  # zoom out
+                else:
+                    return GestureResult(ZOOM, [("zoom", 1)])   # zoom in
             return GestureResult(ZOOM)
 
         if opened:
@@ -339,19 +339,6 @@ class GestureEngine:
         steps = int(self._scroll_remainder)
         self._scroll_remainder -= steps
         return [("scroll", steps)] if steps else []
-
-    def _update_zoom(self, m: HandMeasure, now: float) -> int:
-        """Track pinky pinch distance for zoom. Pinch closer = zoom out (negative), apart = zoom in (positive)."""
-        pinch = m.pinch["pinky"]
-        if self._zoom_pinch == 0.0:
-            self._zoom_pinch = pinch
-            return 0
-        # Pinch decreased = fingers closer = zoom out (negative), increased = zoom in (positive)
-        self._zoom_remainder += (self._zoom_pinch - pinch) * cfg.ZOOM_SENSITIVITY
-        self._zoom_pinch = pinch
-        steps = int(self._zoom_remainder)
-        self._zoom_remainder -= steps
-        return steps
 
     def _move_towards(self, u: float, v: float, now: float) -> tuple:
         """Smooth the cursor with a One Euro filter (cutoff rises with speed)."""

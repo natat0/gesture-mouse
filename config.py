@@ -64,7 +64,7 @@ RIGHT_CLICK_MAX_SECONDS = 1.20
 RIGHT_CLICK_MAX_TRAVEL = 0.06
 
 # --- Zoom (thumb + pinky pinch) ---
-ZOOM_SENSITIVITY = 40  # zoom steps per unit pinch distance change
+ZOOM_HOLD_SECONDS = 0.50  # hold this long for zoom out; quicker = zoom in
 
 # --- Drag ---
 # A drag needs both: held this long, and moved this far (fraction of the active box).
