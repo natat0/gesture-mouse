@@ -59,6 +59,10 @@ CLICK_COOLDOWN_SECONDS = 0.25  # after a pinch ends, before another can start
 DOUBLE_CLICK_MAX_SECONDS = 1.20  # a middle pinch held longer than this is ignored
 DOUBLE_CLICK_MAX_TRAVEL = 0.06  # and so is one where the hand moves (fraction of active box)
 
+# --- Right-click (thumb + ring finger pinch) ---
+RIGHT_CLICK_MAX_SECONDS = 1.20
+RIGHT_CLICK_MAX_TRAVEL = 0.06
+
 # --- Drag ---
 # A drag needs both: held this long, and moved this far (fraction of the active box).
 # A pinch that stays still is a click, however long it lasts.

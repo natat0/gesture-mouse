@@ -28,7 +28,7 @@ from mouse_controller import (
 
 WINDOW = "Gesture Mouse"
 VK_ESCAPE = 0x1B
-BUTTON_EVENTS = ("click", "double_click", "press")
+BUTTON_EVENTS = ("click", "double_click", "right_click", "press")
 
 # Private handle, so these signatures do not affect pynput's use of user32.
 _user32 = ctypes.WinDLL("user32")
@@ -165,7 +165,7 @@ def run(cap, tracker, mouse, mode: str) -> None:
         ]
         if result.measure:
             pinch = result.measure.pinch
-            lines[2] += f"   Pinch index: {pinch['index']:.2f}  middle: {pinch['middle']:.2f}"
+            lines[2] += f"   Pinch index: {pinch['index']:.2f}  middle: {pinch['middle']:.2f}  ring: {pinch['ring']:.2f}"
         if landmarks:
             draw_skeleton(frame, landmarks)
         draw_overlay(frame, lines)

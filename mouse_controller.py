@@ -53,6 +53,9 @@ class MouseCtrl:
     def double_click(self) -> None:
         self._mouse.click(self._left, 2)
 
+    def right_click(self) -> None:
+        self._mouse.click(Button.right, 1)
+
     def press(self) -> None:
         if not self._held:
             self._mouse.press(self._left)
@@ -88,6 +91,9 @@ class DryRunMouse:
 
     def double_click(self) -> None:
         self._log("double-click")
+
+    def right_click(self) -> None:
+        self._log("right-click")
 
     def press(self) -> None:
         self._held = True

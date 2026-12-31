@@ -9,6 +9,7 @@ Control the Windows mouse with one hand and a webcam.
 | Move cursor | Point with only your index finger up, and move your hand | `move` |
 | Click | Pinch thumb + index finger and let go, keeping your hand still | `index_pinch`, then `click` |
 | Double-click | From an open hand, pinch thumb + middle finger and let go within 1.2 s, keeping your hand still | `middle_pinch`, then `double_click` |
+| Right-click | From an open hand, pinch thumb + ring finger and let go within 1.2 s, keeping your hand still | `ring_pinch`, then `right_click` |
 | Drag (move windows, select text) | Pinch thumb + index finger, keep holding, and move your hand (starts after 0.50 s) | `drag` |
 | Drop | Open your fingers wide while dragging | `drag_release` |
 | Scroll up / down | Index + middle fingers up, and move your hand up / down | `scroll` |
@@ -56,6 +57,7 @@ Settings are in `config.py`. Try changes with `--dry-run` first.
 | Problem | Setting | Change |
 |---|---|---|
 | Double-clicks are missed | `DOUBLE_CLICK_MAX_SECONDS` (1.20) | Raise |
+| Right-clicks are missed | `RIGHT_CLICK_MAX_SECONDS` (1.20) | Raise |
 | Clicks turn into drags | `DRAG_MOVE_THRESHOLD` (0.06) | Raise |
 | Drags take too long to start | `DRAG_HOLD_SECONDS` (0.50) or `DRAG_MOVE_THRESHOLD` (0.06) | Lower |
 | Windows drop during a drag | `DRAG_OPEN_RATIO` (0.55) | Raise |

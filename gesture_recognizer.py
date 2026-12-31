@@ -22,6 +22,7 @@ INDEX_PINCH = "index_pinch"
 MIDDLE_PINCH = "middle_pinch"
 CLICK = "click"
 DOUBLE_CLICK = "double_click"
+RIGHT_CLICK = "right_click"
 DRAG = "drag"
 DRAG_RELEASE = "drag_release"
 SCROLL = "scroll"
@@ -61,8 +62,8 @@ def measure(xs: List[float], ys: List[float], aspect: float) -> HandMeasure:
             f: dist(WRIST, TIP[f]) > cfg.FINGER_EXTENDED_RATIO * dist(WRIST, MID_JOINT[f])
             for f in TIP
         },
-        pinch={f: dist(THUMB_TIP, TIP[f]) / palm for f in ("index", "middle")},
-        reach={f: dist(TIP[f], KNUCKLE[f]) / palm for f in ("index", "middle")},
+        pinch={f: dist(THUMB_TIP, TIP[f]) / palm for f in ("index", "middle", "ring")},
+        reach={f: dist(TIP[f], KNUCKLE[f]) / palm for f in ("index", "middle", "ring")},
     )
 
 
@@ -160,8 +161,8 @@ class GestureEngine:
     def _closed_finger(self, m: HandMeasure) -> Optional[str]:
         """The finger touching the thumb, or None."""
         # While pointing, the thumb often rests on the middle finger, so a middle
-        # pinch only counts when it starts from an open palm.
-        fingers = ("index", "middle") if self._last_pose == OPEN_PALM else ("index",)
+        # pinch only counts when it starts from an open palm. Same for ring finger.
+        fingers = ("index", "middle", "ring") if self._last_pose == OPEN_PALM else ("index",)
         hand_open = m.extended["ring"] or m.extended["pinky"]
         closed = [
             f
@@ -169,10 +170,22 @@ class GestureEngine:
             if m.pinch[f] < cfg.PINCH_CLOSE_RATIO
             and (hand_open or m.reach[f] >= cfg.PINCH_MIN_REACH)
         ]
-        if len(closed) == 2:
+        if len(closed) >= 2:
             # The index finger tends to follow the middle one in, but not the reverse.
-            middle_wins = m.pinch["middle"] <= m.pinch["index"] + cfg.PINCH_MIDDLE_BIAS
-            return "middle" if middle_wins else "index"
+            # Ring finger is less likely to be accidental, but prefer middle over index,
+            # and ring over middle if clearly closer.
+            if "middle" in closed and "index" in closed:
+                middle_wins = m.pinch["middle"] <= m.pinch["index"] + cfg.PINCH_MIDDLE_BIAS
+                if middle_wins:
+                    closed.remove("index")
+            if "ring" in closed and "middle" in closed:
+                ring_wins = m.pinch["ring"] <= m.pinch["middle"] + cfg.PINCH_MIDDLE_BIAS
+                if ring_wins:
+                    closed.remove("middle")
+            elif "ring" in closed and "index" in closed and "middle" not in closed:
+                ring_wins = m.pinch["ring"] <= m.pinch["index"] + cfg.PINCH_MIDDLE_BIAS
+                if ring_wins:
+                    closed.remove("index")
         return closed[0] if closed else None
 
     def _detect_pinch(self, m: HandMeasure, anchor, now: float) -> None:
@@ -217,6 +230,15 @@ class GestureEngine:
                 self._reset_pinch()
             return None
 
+        if self._pinch == "ring" and (
+            held > cfg.RIGHT_CLICK_MAX_SECONDS
+            or self.pinch_travel > cfg.RIGHT_CLICK_MAX_TRAVEL
+        ):
+            # A resting thumb, not a right-click. It must not block pointing or clicks.
+            if opened:
+                self._reset_pinch()
+            return None
+
         if opened:
             finger, dragging = self._pinch, self._dragging
             self._reset_pinch()
@@ -226,7 +248,11 @@ class GestureEngine:
                 return GestureResult(DRAG_RELEASE, [("release",)])
             if finger == "index":
                 return GestureResult(CLICK, [("click",)])
-            return GestureResult(DOUBLE_CLICK, [("double_click",)])
+            if finger == "middle":
+                return GestureResult(DOUBLE_CLICK, [("double_click",)])
+            if finger == "ring":
+                return GestureResult(RIGHT_CLICK, [("right_click",)])
+            return GestureResult(NONE)
 
         if self._pinch == "middle":
             return GestureResult(MIDDLE_PINCH)
