@@ -78,9 +78,6 @@ TRACKING_LOST_GRACE_SECONDS = 0.5  # keep holding through brief tracking dropout
 # --- Scroll ---
 SCROLL_STEPS_PER_FRAME_HEIGHT = 40  # wheel notches for moving the full frame height
 
-# --- Navigation (three-finger flick) ---
-NAV_FLICK_THRESHOLD = 15  # sensitivity for horizontal flick detection
-
 # --- Legacy: no code reads these. Kept because AGENTS.md says never remove constants. ---
 LANDRMARKER_OUTPUT_MODE = "landmask"
 LANDMARK_SMOOTHING_ALPHA = 0.6

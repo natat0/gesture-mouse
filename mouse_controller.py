@@ -76,18 +76,6 @@ class MouseCtrl:
         with kb.pressed(Key.ctrl):
             self._mouse.scroll(0, steps)
 
-    def nav_switch(self, direction: int) -> None:
-        """Switch windows: direction=1 (next), direction=-1 (previous)."""
-        from pynput.keyboard import Key, Controller as KeyboardController
-        kb = KeyboardController()
-        if direction > 0:
-            with kb.pressed(Key.alt):
-                kb.tap(Key.tab)
-        else:
-            with kb.pressed(Key.alt):
-                with kb.pressed(Key.shift):
-                    kb.tap(Key.tab)
-
 
 class DryRunMouse:
     """Same interface as MouseCtrl, but never touches the OS mouse."""
@@ -129,5 +117,4 @@ class DryRunMouse:
     def zoom(self, steps: int) -> None:
         self._log(f"zoom {steps:+d}")
 
-    def nav_switch(self, direction: int) -> None:
-        self._log(f"nav_switch {'next' if direction > 0 else 'prev'}")
+

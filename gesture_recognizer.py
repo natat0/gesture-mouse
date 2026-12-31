@@ -25,7 +25,6 @@ CLICK = "click"
 DOUBLE_CLICK = "double_click"
 RIGHT_CLICK = "right_click"
 ZOOM = "zoom"
-NAV_SWITCH = "nav_switch"
 DRAG = "drag"
 DRAG_RELEASE = "drag_release"
 SCROLL = "scroll"
@@ -76,7 +75,6 @@ def classify_pose(m: HandMeasure) -> str:
     return {
         (True, False, False, False): MOVE,
         (True, True, False, False): SCROLL,
-        (True, True, True, False): NAV_SWITCH,
         (True, True, True, True): OPEN_PALM,
         (False, False, False, False): FIST,
     }.get(fingers, NONE)
@@ -105,8 +103,6 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y: Optional[float] = None
         self._scroll_remainder = 0.0
-        self._nav_x: Optional[float] = None
-        self._nav_start_x: Optional[float] = None
         self._closing: Optional[str] = None  # finger closing, not yet confirmed
         self._close_count = 0
         self._close_time = 0.0
@@ -124,7 +120,6 @@ class GestureEngine:
         self._drag_offset = (0.0, 0.0)
         self._closing = None
         self._close_count = 0
-        self._nav_start_x = None
 
     def update(self, landmarks, aspect: float, now: float) -> GestureResult:
         if landmarks is None:
@@ -169,7 +164,13 @@ class GestureEngine:
         """The finger touching the thumb, or None."""
         # While pointing, the thumb often rests on the middle finger, so a middle
         # pinch only counts when it starts from an open palm. Same for ring and pinky.
-        fingers = ("index", "middle", "ring", "pinky") if self._last_pose == OPEN_PALM else ("index",)
+        three_fingers_up = (m.extended["index"] and m.extended["middle"] and
+                           m.extended["ring"] and not m.extended["pinky"])
+        if three_fingers_up:
+            # During three-finger navigation, only allow index/middle/ring pinches
+            fingers = ("index", "middle", "ring")
+        else:
+            fingers = ("index", "middle", "ring", "pinky") if self._last_pose == OPEN_PALM else ("index",)
         hand_open = m.extended["ring"] or m.extended["pinky"]
         closed = [
             f
@@ -315,17 +316,12 @@ class GestureEngine:
         self._pose_count = 0
         self._scroll_y = None
         self._scroll_remainder = 0.0
-        self._nav_x = None
-        self._nav_start_x = None
 
     def _update_pose(self, m, anchor, y, now) -> GestureResult:
         pose = classify_pose(m)
         x = anchor[0]
 
-        # Track nav_switch start position
-        if pose == NAV_SWITCH and self._pose != NAV_SWITCH:
-            self._nav_start_x = x
-
+        # Pose debouncing - runs for ALL poses first
         if pose != self._pose_candidate:
             self._pose_candidate, self._pose_count = pose, 0
         self._pose_count += 1
@@ -333,27 +329,18 @@ class GestureEngine:
             self._pose = pose
             if pose != NONE:
                 self._last_pose = pose
+
+        # State machine for swipe-and-return navigation - removed nav_switch
+
         if pose != self._pose:
-            # Pose changed - if we were in NAV_SWITCH, fire nav_switch based on total movement
-            if self._pose == NAV_SWITCH and self._nav_start_x is not None:
-                dx = x - self._nav_start_x
-                if abs(dx) >= cfg.NAV_FLICK_THRESHOLD / 1000:  # threshold in screen fractions
-                    direction = 1 if dx > 0 else -1
-                    self._nav_start_x = None
-                    return GestureResult(self._pose, [("nav_switch", direction)])
-            self._nav_start_x = None
             return GestureResult(self._pose)
 
         if pose != SCROLL:
             self._scroll_y, self._scroll_remainder = None, 0.0
-        if pose != NAV_SWITCH:
-            self._nav_x = None
         if pose == MOVE:
             return GestureResult(MOVE, [self._move_towards(*anchor, now)])
         if pose == SCROLL:
             return GestureResult(SCROLL, self._scroll(y))
-        if pose == NAV_SWITCH:
-            return GestureResult(NAV_SWITCH)
         return GestureResult(pose)
 
     def _scroll(self, y: float) -> List[tuple]:

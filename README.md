@@ -14,7 +14,6 @@ Control the Windows mouse with one hand and a webcam.
 | Drag (move windows, select text) | Pinch thumb + index finger, keep holding, and move your hand (starts after 0.50 s) | `drag` |
 | Drop | Open your fingers wide while dragging | `drag_release` |
 | Scroll up / down | Index + middle fingers up, and move your hand up / down | `scroll` |
-| Window switch | Three fingers (index, middle, ring) extended, flick left/right | `nav_switch` |
 | Pause, to reposition your hand | Open palm or fist | `open_palm` / `fist` |
 
 You may also see `none` (no known gesture, or changing between gestures) and
@@ -69,8 +68,6 @@ Settings are in `config.py`. Try changes with `--dry-run` first.
 | Cursor lags behind fast moves | `CURSOR_SPEED_GAIN` (6.0) | Raise |
 | Scrolling is too slow or fast | `SCROLL_STEPS_PER_FRAME_HEIGHT` (40) | Raise or lower |
 | Screen edges are hard to reach | `ACTIVE_BOX_MARGIN_X` / `_Y` (0.25) | Raise |
-| Window switch too sensitive | `NAV_FLICK_THRESHOLD` (15) | Raise |
-| Window switch not detected | `NAV_FLICK_THRESHOLD` (15) | Lower |
 
 ## Limits
 
